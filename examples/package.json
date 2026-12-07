@@ -1,0 +1,15 @@
+{
+  "name": "llm-chaos-proxy-examples",
+  "private": true,
+  "type": "module",
+  "description": "Example apps to run through llm-chaos-proxy",
+  "scripts": {
+    "naive": "llm-chaos-proxy --mock --preset bad-streams --seed 7 -- node naive-chat.mjs",
+    "resilient": "llm-chaos-proxy --mock --preset bad-streams --seed 7 -- node resilient-chat.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "llm-chaos-proxy": "file:..",
+    "openai": "^7.71.0"
+  }
+}

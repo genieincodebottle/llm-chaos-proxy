@@ -1,0 +1,51 @@
+{
+  "name": "llm-chaos-proxy",
+  "version": "0.1.0",
+  "description": "Chaos testing for LLM apps: a local proxy in front of the OpenAI, Anthropic and Gemini APIs that injects real-looking failures (429s, overloads, hangs, cut streams, broken tool calls, refusals) and reports how your app coped. CLI and library, zero dependencies.",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "llm-chaos-proxy": "bin/llm-chaos-proxy.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.md",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": false,
+  "keywords": ["llm", "chaos-engineering", "fault-injection", "resilience", "testing", "openai", "anthropic", "claude", "gemini", "proxy", "ai-agents", "agentic-ai", "streaming", "sse", "rate-limit", "retry", "fallback", "tool-calling", "cli"],
+  "author": {
+    "name": "Rajesh Srivastava",
+    "url": "https://github.com/genieincodebottle"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/genieincodebottle/llm-chaos-proxy#readme",
+  "bugs": {
+    "url": "https://github.com/genieincodebottle/llm-chaos-proxy/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/genieincodebottle/llm-chaos-proxy.git"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}
