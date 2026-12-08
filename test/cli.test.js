@@ -40,14 +40,18 @@ test('run mode fails a client that accepts a truncated stream, and passes one th
   const bad = run(['--mock', '--quiet', '--fault', 'stream_cut', '--', process.execPath, '--input-type=module', '-e', NAIVE_CLIENT]);
   assert.equal(bad.status, 3, bad.stderr);
   assert.match(bad.stderr, /HIGH\] A stream ended early/);
+  assert.match(bad.stderr, /Result: FAIL, 1 finding to fix \(exit 3\)/);
+  assert.doesNotMatch(bad.stderr, /\x1b\[/); // no colour codes when output is not a terminal
 
   const good = run(['--mock', '--quiet', '--', process.execPath, '--input-type=module', '-e', NAIVE_CLIENT]);
   assert.equal(good.status, 0, good.stderr);
   assert.match(good.stderr, /Findings: none/);
+  assert.match(good.stderr, /Result: PASS/);
 });
 
 test('run mode stops a client that hangs and reports it', () => {
   const r = run(['--mock', '--quiet', '--run-timeout', '2', '--fault', 'timeout', '--', process.execPath, '--input-type=module', '-e', NAIVE_CLIENT]);
   assert.equal(r.status, 124, r.stderr);
   assert.match(r.stderr, /HIGH\] Client still waiting/);
+  assert.match(r.stderr, /Result: FAIL, your command hung/);
 });

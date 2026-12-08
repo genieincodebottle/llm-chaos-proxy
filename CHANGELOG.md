@@ -11,3 +11,4 @@ First release.
 - Report of how the client reacted: truncated answers accepted, missing timeouts, retry storms, ignored `retry-after`, no backoff, retries and fallbacks.
 - Run mode (`-- <command>`) for CI, with `--fail-on` and `--run-timeout`.
 - Library API with TypeScript types. No dependencies.
+- Clear output: identical findings grouped, a final `Result: PASS` or `Result: FAIL` line, colour in terminals (`NO_COLOR` turns it off). Run mode is quiet by default (`--verbose` shows each request).

@@ -38,7 +38,8 @@ Options
   --report-json <file>   Also write the report as JSON when done
   --fail-on <level>      Run mode: exit 3 if any finding is at least high|warn|info (default high), or never
   --run-timeout <s>      Run mode: stop the command after <s> seconds (exit 124), so a hang cannot stall CI
-  --quiet                No per-request log lines
+  --quiet                No per-request log lines (the default in run mode)
+  --verbose              Per-request log lines, also in run mode
   --list-faults          Show every fault and its parameters
   --list-presets         Show the presets
   -h, --help             Show this help
@@ -100,21 +101,25 @@ export async function main(argv = process.argv.slice(2)) {
       preset: [...[].concat(config.preset || []), ...args.presets],
       rules: [...(config.rules || []), ...args.rules],
       upstreams: { ...(config.upstreams || {}), ...args.upstreams },
-      quiet: args.quiet,
+      quiet: args.verbose ? false : args.quiet || runMode,
     });
   } catch (err) {
     process.stderr.write(`llm-chaos-proxy: ${err.message}\n`);
     return 1;
   }
 
+  const color = Boolean(process.stderr.isTTY) && !process.env.NO_COLOR;
+  const paint = (code, text) => (color ? `\x1b[${code}m${text}\x1b[0m` : text);
   const rules = proxy.getRules();
-  const ruleText = rules.length ? rules.map((r) => `${r.fault}${r.probability < 1 ? ` p=${r.probability}` : ''}${r.match.provider ? ` @${r.match.provider}` : ''}`).join(', ') : 'none (only x-chaos-fault headers)';
-  process.stderr.write(`llm-chaos-proxy ${VERSION} listening on ${proxy.url} ${args.mock || config.mock ? '(mock mode, no real API calls)' : '(forwarding to the real APIs)'}\n`);
+  const ruleText = rules.length
+    ? rules.map((r) => `${r.fault}${r.probability < 1 ? ` ${Math.round(r.probability * 100)}%` : ''}${r.match.provider ? ` (${r.match.provider} only)` : ''}`).join(', ')
+    : 'none yet (send an x-chaos-fault header, or use --fault / --preset)';
+  process.stderr.write(`llm-chaos-proxy ${VERSION} on ${proxy.url} ${args.mock || config.mock ? '(mock: no real API calls)' : '(forwarding to the real APIs)'}\n`);
   process.stderr.write(`Faults: ${ruleText}\n`);
 
   const finish = (final) => {
     const rep = proxy.report(final);
-    process.stderr.write(formatReport(rep));
+    process.stderr.write(formatReport(rep, { color }));
     if (args.reportJson) {
       try {
         writeFileSync(args.reportJson, JSON.stringify(rep, null, 2));
@@ -163,12 +168,20 @@ export async function main(argv = process.argv.slice(2)) {
     });
     const rep = finish(true);
     await proxy.close();
-    if (timedOut) return 124;
-    if (code !== 0) return code;
-    if (failOn !== 'never' && rep.findings.some((f) => SEVERITY_ORDER[f.severity] >= SEVERITY_ORDER[failOn])) {
-      process.stderr.write(`Failing: findings at or above "${failOn}" (exit 3).\n`);
+    if (timedOut) {
+      process.stderr.write(paint('1;31', `Result: FAIL, your command hung (exit 124)`) + '\n');
+      return 124;
+    }
+    if (code !== 0) {
+      process.stderr.write(paint('1;31', `Result: FAIL, your command exited with ${code}`) + '\n');
+      return code;
+    }
+    const failing = failOn === 'never' ? [] : rep.findings.filter((f) => SEVERITY_ORDER[f.severity] >= SEVERITY_ORDER[failOn]);
+    if (failing.length) {
+      process.stderr.write(paint('1;31', `Result: FAIL, ${failing.length} finding${failing.length > 1 ? 's' : ''} to fix (exit 3)`) + '\n');
       return 3;
     }
+    process.stderr.write(paint('1;32', 'Result: PASS') + '\n');
     return 0;
   }
 
@@ -223,6 +236,9 @@ export function parseArgs(argv) {
         break;
       case '--quiet':
         out.quiet = true;
+        break;
+      case '--verbose':
+        out.verbose = true;
         break;
       case '--fault':
         out.rules.push(parseFaultSpec(need(i++, a)));

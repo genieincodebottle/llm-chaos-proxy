@@ -93,5 +93,19 @@ test('bad output with no follow-up asks you to check the app', () => {
   const rep = obs.report(true);
   assert.deepEqual(ids(rep), ['info:check_bad_output']);
   assert.equal(rep.faults.refusal.notApplicable, 1);
-  assert.match(formatReport(rep), /Findings: 0 high, 0 warn, 1 info, 0 ok/);
+  assert.match(formatReport(rep), /\[INFO\] Got a tool call with broken arguments/);
+  assert.match(formatReport(rep), /malformed_tool_call x1, refusal not applicable x1/);
+});
+
+test('identical findings are printed once, with a count; colour is opt-in', () => {
+  const { obs, req, tick } = setup();
+  for (const fp of ['a', 'b']) {
+    obs.end(req({ fingerprint: fp, promptKey: fp, stream: true, fault: 'stream_cut', params: { afterEvents: 3, mode: 'end' } }), { status: 200, outcome: 'complete' });
+  }
+  tick(1);
+  const text = formatReport(obs.report(true));
+  assert.equal(text.match(/\[HIGH\]/g).length, 1);
+  assert.match(text, /\(x2: requests #1, #2\)/);
+  assert.doesNotMatch(text, /\x1b\[/);
+  assert.match(formatReport(obs.report(true), { color: true }), /\x1b\[1;31m\[HIGH\]/);
 });

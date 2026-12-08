@@ -186,7 +186,7 @@ export function midStreamError(provider) {
 // (refusal, empty_response, max_tokens) which never call the real API.
 // ---------------------------------------------------------------------------
 
-export const MOCK_TEXT = 'This is a mock answer from llm-chaos-proxy. Your request reached the proxy and no real model was called.';
+export const MOCK_TEXT = 'Hello from the llm-chaos-proxy mock. No real model was called.';
 
 const REFUSAL_TEXT = "I'm sorry, but I can't help with that request.";
 

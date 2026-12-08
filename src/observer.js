@@ -208,8 +208,8 @@ function analyze(log, cfg) {
           severity: 'high',
           title: `A ${r.stream ? 'stream' : 'response'} ended early with status 200 and the client did not react`,
           detail: r.stream
-            ? `Request #${r.id} (${r.provider}) got ${r.params.afterEvents} events and then the stream closed cleanly, without its end marker. The client neither retried nor fell back, so your app probably showed or stored a partial answer as if it were complete. Check for the end marker (OpenAI [DONE] or finish_reason, Anthropic message_stop, Gemini finishReason) before trusting a streamed answer.`
-            : `Request #${r.id} (${r.provider}) got half a JSON body and the client did not retry. Check that your app reports the parse error instead of failing silently.`,
+            ? `The stream stopped after ${r.params.afterEvents} events with no end marker, and the client did not retry or fall back. Your app probably used half an answer. Fix: treat a stream without finish_reason (OpenAI), message_stop (Anthropic) or finishReason (Gemini) as an error.`
+            : `The client got half a JSON body and did not retry. Check that your app reports the error instead of failing silently.`,
           requests: [r.id],
         });
       } else if (settled(r)) {
@@ -273,28 +273,39 @@ export function fmt(ms) {
   return `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)}s`;
 }
 
-/** Plain-text report for the terminal. */
-export function formatReport(rep) {
-  const lines = [];
-  lines.push('');
-  lines.push('llm-chaos-proxy report');
-  lines.push('======================');
+const TAGS = { high: 'HIGH', warn: 'WARN', info: 'INFO', ok: ' OK ' };
+const COLORS = { high: '\x1b[1;31m', warn: '\x1b[33m', info: '\x1b[36m', ok: '\x1b[32m' };
+
+/**
+ * Plain-text report for the terminal. Identical findings are shown once, with a count.
+ * @param {any} rep
+ * @param {{color?: boolean}} [opts]
+ */
+export function formatReport(rep, opts = {}) {
+  const paint = (sev, text) => (opts.color ? `${COLORS[sev]}${text}\x1b[0m` : text);
+  const lines = [''];
   const prov = Object.entries(rep.byProvider).map(([k, v]) => `${k} ${v}`).join(', ') || 'none';
-  lines.push(`Requests: ${rep.requests} (${prov}) over ${fmt(rep.durationMs)}`);
-  const faults = Object.entries(rep.faults);
-  if (faults.length === 0) lines.push('Faults injected: none');
-  else {
-    lines.push('Faults injected:');
-    for (const [name, f] of faults) lines.push(`  ${name.padEnd(20)} ${f.injected}${f.notApplicable ? `  (+${f.notApplicable} not applicable)` : ''}`);
+  const faults = [];
+  for (const [name, f] of Object.entries(rep.faults)) {
+    if (f.injected) faults.push(`${name} x${f.injected}`);
+    if (f.notApplicable) faults.push(`${name} not applicable x${f.notApplicable}`);
   }
-  lines.push('');
-  if (rep.findings.length === 0) lines.push('Findings: none');
-  else {
-    lines.push(`Findings: ${rep.summary.high} high, ${rep.summary.warn} warn, ${rep.summary.info} info, ${rep.summary.ok} ok`);
+  lines.push(`Report: ${rep.requests} requests (${prov}), faults injected: ${faults.join(', ') || 'none'}`);
+  if (rep.findings.length === 0) {
+    lines.push('Findings: none');
+  } else {
+    const groups = new Map();
     for (const f of rep.findings) {
-      const tag = { high: 'HIGH', warn: 'WARN', info: 'INFO', ok: ' OK ' }[f.severity];
-      lines.push(`  [${tag}] ${f.title}`);
-      if (f.severity !== 'ok') lines.push(wrap(f.detail, 9));
+      const key = f.severity + '|' + f.title;
+      if (!groups.has(key)) groups.set(key, { ...f, count: 0, ids: [] });
+      const g = groups.get(key);
+      g.count++;
+      g.ids.push(f.requests[0]);
+    }
+    for (const g of groups.values()) {
+      const times = g.count > 1 ? ` (x${g.count}: requests ${g.ids.map((i) => '#' + i).join(', ')})` : '';
+      lines.push(`  ${paint(g.severity, `[${TAGS[g.severity]}]`)} ${g.title}${times}`);
+      if (g.severity !== 'ok') lines.push(wrap(g.detail, 9));
     }
   }
   lines.push('');

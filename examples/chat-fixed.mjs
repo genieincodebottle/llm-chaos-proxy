@@ -3,7 +3,7 @@
 //   2. an idle timeout between stream events, so a stalled stream cannot hang
 //   3. one retry, then fall back to a second provider
 //
-//   npx llm-chaos-proxy --mock --preset bad-streams --seed 7 -- node resilient-chat.mjs
+//   npx llm-chaos-proxy --mock --preset bad-streams --seed 7 -- node chat-fixed.mjs
 //
 import OpenAI from 'openai';
 import Anthropic from '@anthropic-ai/sdk';
@@ -63,7 +63,7 @@ async function ask(question) {
 
 for (const question of ['What is a vector database?', 'Explain retries with backoff.', 'What is RAG?', 'Why do streams fail?', 'What is an LLM proxy?']) {
   try {
-    console.log(`saved: "${await ask(question)}"`);
+    console.log(`saved answer: "${await ask(question)}"`);
   } catch (err) {
     console.log(`error shown to user: ${err.message}`);
   }
