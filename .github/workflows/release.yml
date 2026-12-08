@@ -1,0 +1,44 @@
+name: release
+# Runs when you push a version tag, for example: git tag v0.1.0 && git push origin v0.1.0
+# Tests, publishes to npm with provenance (trusted publishing, or the NPM_TOKEN secret),
+# then creates the GitHub release from CHANGELOG.md.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # create the GitHub release
+      id-token: write   # npm provenance and trusted publishing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # Node 24 bundles an npm that supports trusted publishing (11.5.1 or later). Check it instead
+      # of installing npm@latest, which would be an unpinned download in the release job.
+      - name: npm must support trusted publishing
+        run: |
+          node -e "const [a,b,c]=process.argv[1].split('.').map(Number); if (a<11||(a===11&&(b<5||(b===5&&c<1)))) { console.error('npm '+process.argv[1]+' is older than 11.5.1'); process.exit(1) }" "$(npm -v)"
+          npm -v
+      - name: Tag must match package.json version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then echo "Tag $GITHUB_REF_NAME does not match package.json version $VERSION"; exit 1; fi
+      - run: npm test
+      - name: CHANGELOG must have an entry for this version
+        run: node scripts/release-notes.js "${GITHUB_REF_NAME#v}" > notes.md
+      - name: Publish to npm
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Create the GitHub release
+        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
